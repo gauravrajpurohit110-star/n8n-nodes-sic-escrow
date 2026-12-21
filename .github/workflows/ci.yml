@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-and-stdio:
+    name: Typecheck, Unit Tests & Stdio Demo (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build & run unit/stdio tests
+        run: npm test
+
+      - name: Run one-command demo
+        run: npm run demo
+
+  anvil-e2e:
+    name: Live Local Anvil Two-Agent E2E Demo
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout n8n-nodes-sic-escrow
+        uses: actions/checkout@v4
+        with:
+          path: n8n-nodes-sic-escrow
+
+      - name: Checkout siccfo/sic-escrow (contracts & DeployLocal)
+        uses: actions/checkout@v4
+        with:
+          repository: siccfo/sic-escrow
+          path: sic-escrow
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: n8n-nodes-sic-escrow/package-lock.json
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Install n8n-nodes-sic-escrow dependencies
+        working-directory: n8n-nodes-sic-escrow
+        run: npm ci
+
+      - name: Install sic-escrow Foundry dependencies
+        working-directory: sic-escrow
+        run: make deps
+
+      - name: Start local Anvil, deploy MockUSDC + SICEscrow, run two-agent MCP demo
+        shell: bash
+        run: |
+          set -euo pipefail
+          RPC="http://127.0.0.1:18545"
+          # Public Foundry Anvil account #0 key — local chain 31337 only, holds zero real value.
+          ANVIL_DEPLOYER_KEY="0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+
+          anvil --host 127.0.0.1 --port 18545 --chain-id 31337 --silent > /tmp/anvil.log 2>&1 &
+          ANVIL_PID=$!
+          trap 'kill "${ANVIL_PID}" 2>/dev/null || true' EXIT
+
+          for _ in $(seq 1 50); do
+            if cast chain-id --rpc-url "${RPC}" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.2
+          done
+          cast chain-id --rpc-url "${RPC}"
+
+          (
+            cd sic-escrow
+            PRIVATE_KEY="${ANVIL_DEPLOYER_KEY}" forge script script/DeployLocal.s.sol:DeployLocal \
+              --rpc-url "${RPC}" \
+              --broadcast \
+              --non-interactive
+          )
+
+          (
+            cd n8n-nodes-sic-escrow
+            SIC_RPC_URL="${RPC}" SIC_BROADCAST_ROOT="${GITHUB_WORKSPACE}/sic-escrow" npm run demo:anvil
+          )

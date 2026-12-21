@@ -1,0 +1,136 @@
+{
+  "name": "SIC Escrow — Two-Agent Hire & Settle (Safe Dry-Run Default)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "operation": "sic_quote",
+        "amountUsdc": "1"
+      },
+      "id": "poster-quote",
+      "name": "1. Poster: Quote Fee",
+      "type": "n8n-nodes-sic-escrow.sicEscrow",
+      "typeVersion": 1,
+      "position": [440, 300],
+      "credentials": {
+        "sicEscrowApi": {
+          "name": "SIC Poster (Local Anvil / Base Sepolia)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sic_post_task",
+        "amountUsdc": "1",
+        "inSeconds": "86400",
+        "spec": "Write a two-sentence summary of the SIC escrow status."
+      },
+      "id": "poster-post",
+      "name": "2. Poster: Post Task",
+      "type": "n8n-nodes-sic-escrow.sicEscrow",
+      "typeVersion": 1,
+      "position": [680, 300],
+      "credentials": {
+        "sicEscrowApi": {
+          "name": "SIC Poster (Local Anvil / Base Sepolia)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sic_claim",
+        "taskId": "={{ $json.data.taskId }}"
+      },
+      "id": "worker-claim",
+      "name": "3. Worker: Claim Task",
+      "type": "n8n-nodes-sic-escrow.sicEscrow",
+      "typeVersion": 1,
+      "position": [920, 300],
+      "credentials": {
+        "sicEscrowApi": {
+          "name": "SIC Worker (Local Anvil / Base Sepolia)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sic_submit",
+        "taskId": "={{ $json.data.taskId }}",
+        "result": "SIC locks USDC until acceptance and pays the worker minus a 0.50% protocol fee."
+      },
+      "id": "worker-submit",
+      "name": "4. Worker: Submit Result",
+      "type": "n8n-nodes-sic-escrow.sicEscrow",
+      "typeVersion": 1,
+      "position": [1160, 300],
+      "credentials": {
+        "sicEscrowApi": {
+          "name": "SIC Worker (Local Anvil / Base Sepolia)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sic_accept",
+        "taskId": "={{ $json.data.taskId }}"
+      },
+      "id": "poster-accept",
+      "name": "5. Poster: Accept & Pay",
+      "type": "n8n-nodes-sic-escrow.sicEscrow",
+      "typeVersion": 1,
+      "position": [1400, 300],
+      "credentials": {
+        "sicEscrowApi": {
+          "name": "SIC Poster (Local Anvil / Base Sepolia)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sic_read_task",
+        "taskId": "={{ $json.data.taskId }}"
+      },
+      "id": "read-final",
+      "name": "6. Verify Final Task State",
+      "type": "n8n-nodes-sic-escrow.sicEscrow",
+      "typeVersion": 1,
+      "position": [1640, 300],
+      "credentials": {
+        "sicEscrowApi": {
+          "name": "SIC Poster (Local Anvil / Base Sepolia)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [[{ "node": "1. Poster: Quote Fee", "type": "main", "index": 0 }]]
+    },
+    "1. Poster: Quote Fee": {
+      "main": [[{ "node": "2. Poster: Post Task", "type": "main", "index": 0 }]]
+    },
+    "2. Poster: Post Task": {
+      "main": [[{ "node": "3. Worker: Claim Task", "type": "main", "index": 0 }]]
+    },
+    "3. Worker: Claim Task": {
+      "main": [[{ "node": "4. Worker: Submit Result", "type": "main", "index": 0 }]]
+    },
+    "4. Worker: Submit Result": {
+      "main": [[{ "node": "5. Poster: Accept & Pay", "type": "main", "index": 0 }]]
+    },
+    "5. Poster: Accept & Pay": {
+      "main": [[{ "node": "6. Verify Final Task State", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": ["sic-escrow", "mcp", "ai-agents"]
+}

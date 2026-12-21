@@ -1,0 +1,62 @@
+{
+  "name": "n8n-nodes-sic-escrow",
+  "version": "0.1.0",
+  "description": "n8n community node and AI Agent tool wrapping sic-escrow-mcp for the SIC USDC task escrow on Base. Safe by default (read-only / dry-run, mainnet opt-in).",
+  "license": "MIT",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "sic",
+    "escrow",
+    "mcp",
+    "usdc",
+    "base",
+    "ai-agents"
+  ],
+  "homepage": "https://github.com/siccfo/sic-escrow",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "files": [
+    "dist",
+    "workflows",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run clean && tsc -p tsconfig.json && node -e \"const fs=require('node:fs');fs.mkdirSync('dist/nodes/SicEscrow',{recursive:true});fs.copyFileSync('nodes/SicEscrow/sicEscrow.svg','dist/nodes/SicEscrow/sicEscrow.svg')\"",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "demo": "npm run build && node dist/scripts/demo.js",
+    "demo:anvil": "npm run build && node dist/scripts/anvil-demo.js"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/SicEscrowApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/SicEscrow/SicEscrow.node.js"
+    ]
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.24.0",
+    "sic-escrow-mcp": "0.1.0"
+  },
+  "peerDependencies": {
+    "n8n-workflow": ">=1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "n8n-workflow": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0",
+    "zod": "^3.25.76"
+  }
+}
