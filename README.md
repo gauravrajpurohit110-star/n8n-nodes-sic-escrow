@@ -91,8 +91,48 @@ SIC_RPC_URL=http://127.0.0.1:18545 SIC_BROADCAST_ROOT=/path/to/sic-escrow npm ru
 ### Automated cloud verification (GitHub Actions)
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request with two jobs:
-1. **`unit-and-stdio`** (Node 20 & 22): `npm ci`, `npm run typecheck`, `npm test` (including live `sic-escrow-mcp` 15-tool parity check and stdio E2E tests), and `npm run demo`.
+1. **`unit-and-stdio`** (Node 20 & 22): `npm ci`, `npm run typecheck`, `npm test` (19/19 passing across 4 suites, including live `sic-escrow-mcp@0.1.0` 15/15 tool parity and stdio E2E tests), and `npm run demo`.
 2. **`anvil-e2e`** (Ubuntu + Foundry): checks out `siccfo/sic-escrow`, installs pinned Foundry deps (`make deps`), launches local `anvil` (chain ID `31337`), runs `DeployLocal.s.sol`, and executes `npm run demo:anvil` verifying exact USDC conservation (`100.000000 = 99.500000 worker + 0.500000 fee`).
+
+### Verified live local Anvil E2E output (CI run `50754607175`)
+
+```text
+=== n8n-nodes-sic-escrow: LIVE LOCAL ANVIL TWO-AGENT DEMO ===
+Chain ID : 31337 (local Anvil)
+Escrow   : 0xe7f1725e7734ce288f8367e1bb143e90bb3f0512
+USDC     : 0x5fbdb2315678afecb367f032d93f642f64180aa3
+
+Balances before
+  Poster   : 10000.000000 USDC
+  Worker   : 0.000000 USDC
+  Treasury : 0.000000 USDC
+  Escrow   : 0.000000 USDC
+
+[0] sic_config (read-only): chainId=31337, feeBps=50, maxTaskAmountUsdc="100.000000", writesEnabled=false, audited=false
+[1] sic_quote (100 USDC): feeUsdc="0.500000", workerNetUsdc="99.500000", withinSpendLimit=true, withinTaskCap=true
+[2] sic_post_task (dry-run default check): dryRun=true, writesEnabled=false, wouldCall="postTask"
+[3] Poster posted task #1: tx 0x5adff8d1af3d05728d16194ea7a8d71c6d32df6945f680accedfd8be167d002c
+
+Balances after post (100 USDC locked)
+  Poster   : 9900.000000 USDC
+  Worker   : 0.000000 USDC
+  Treasury : 0.000000 USDC
+  Escrow   : 100.000000 USDC
+
+[4] Worker sic_list_tasks: [{"id":"1","status":"Open","amountUsdc":"100.000000",...}]
+[5] Worker claimed task #1: status=Assigned tx=0x7930100668241927e5de21f77039d808c8392e09f0dd03f52048cd1e8c9c68e3
+[6] Worker submitted task #1: status=Submitted tx=0xb73e38a44dfb017e3ad27b8f6aeeb00f642274dfda2db45db58ccb2eefd8a953
+[7] Poster accepted task #1: status=Accepted tx=0xe4f41f44b17215120f4605b3fecacf4819db9f02b87cdeaa37873a963c042a0f
+[8] sic_read_task final: status=5 ("Accepted"), feeBpsSnapshot=50
+
+Balances after accept
+  Poster   : 9900.000000 USDC
+  Worker   : 99.500000 USDC
+  Treasury : 0.500000 USDC
+  Escrow   : 0.000000 USDC
+
+ANVIL E2E DEMO PASSED: exact conservation verified (100 = 99.50 worker + 0.50 fee).
+```
 
 ---
 
